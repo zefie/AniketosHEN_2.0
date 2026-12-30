@@ -14,6 +14,7 @@ constexpr int kPageTableShiftStep = 9;
 constexpr uint64_t kPageTableEntriesMask = 0x1ff;
 constexpr uint64_t kPtePresent = 1;
 constexpr uint64_t kPteLarge = 128;
+constexpr uint64_t kPteExecuteOnly = 1ULL << 58;
 constexpr uint64_t kPhysAddressMask = (1ULL << 52) - 1ULL;
 constexpr uint64_t kPageOffsetMask = (1ULL << kPageShift) - 1ULL;
 constexpr uint64_t kPmapEntriesOffset = 0x20;
@@ -61,7 +62,8 @@ bool resolve_process_dmap(pid_t pid, uint64_t &cr3, uint64_t &dmap) {
 }
 
 bool translate_virtual(uint64_t address, uint64_t dmap, uint64_t pml,
-                       uint64_t &phys, uint64_t *phys_limit) {
+                       uint64_t &phys, uint64_t *phys_limit,
+                       uint64_t *leaf = nullptr) {
   pml &= kPhysAddressMask & ~kPageOffsetMask;
   if (pml == 0)
     return false;
@@ -77,6 +79,7 @@ bool translate_virtual(uint64_t address, uint64_t dmap, uint64_t pml,
     if ((entry & kPtePresent) == 0)
       return false;
 
+    const uint64_t raw_entry = entry;
     entry &= kPhysAddressMask;
     const bool large = (entry & kPteLarge) != 0;
     if (large && shift == kTopLevelShift)
@@ -87,6 +90,8 @@ bool translate_virtual(uint64_t address, uint64_t dmap, uint64_t pml,
           (entry & ~offset_mask) | (address & offset_mask);
       if (phys_limit != nullptr)
         *phys_limit = (translated | offset_mask) + 1ULL;
+      if (leaf != nullptr)
+        *leaf = raw_entry;
       phys = translated;
       return true;
     }
@@ -144,6 +149,30 @@ extern "C" int aniketos_proc_copyin(pid_t pid, uint64_t va, const void *src,
   if (pid <= 0 || src == nullptr || n == 0)
     return -1;
   return copy_via_dmap(pid, va, const_cast<void *>(src), n, true);
+}
+
+extern "C" int aniketos_proc_is_execute_only(pid_t pid, uint64_t va,
+                                             size_t n) {
+  uint64_t cr3 = 0;
+  uint64_t dmap = 0;
+  if (pid <= 0 || n == 0 || n > UINT64_MAX - va ||
+      !resolve_process_dmap(pid, cr3, dmap))
+    return -1;
+  const uint64_t end = va + n;
+  while (va < end) {
+    uint64_t phys = 0, limit = 0, entry = 0;
+    if (!translate_virtual(va, dmap, cr3, phys, &limit, &entry))
+      return -1;
+    uint64_t same_phys = 0, direct_limit = 0, direct_entry = 0;
+    if (!translate_virtual(dmap + phys, dmap, cr3, same_phys, &direct_limit,
+                           &direct_entry) ||
+        same_phys != phys)
+      return -1;
+    if (((entry | direct_entry) & kPteExecuteOnly) != 0)
+      return 1;
+    va += (limit < direct_limit ? limit : direct_limit) - phys;
+  }
+  return 0;
 }
 
 extern "C" int aniketos_proc_dmap_init(pid_t pid, aniketos_proc_dmap_ctx *ctx) {

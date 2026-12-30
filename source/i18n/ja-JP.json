@@ -1797,6 +1797,8 @@
     "notify.cheats.autostart_failed": "オンにできなかったチート: %s",
     "notify.cheats.autostart_set": "%s: 自動起動 %s",
     "notify.cheats.autostart_not_saved": "自動起動の設定を保存できませんでした",
+    "notify.cheats.protected": "%s: このファームウェアではこのゲームのコードは保護されています",
+    "notify.cheats.autostart_stopped": "チートをオンにしている間に本体が停止しました。%s の自動起動をオフにしました。",
     "notify.common.on": "オン",
     "notify.common.off": "オフ",
     "notify.remote_play.unavailable": "リモートプレイサービスを利用できません",

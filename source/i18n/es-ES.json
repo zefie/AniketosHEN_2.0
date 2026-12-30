@@ -1797,6 +1797,8 @@
     "notify.cheats.autostart_failed": "Trucos que no se pudieron activar: %s",
     "notify.cheats.autostart_set": "%s: inicio automático %s",
     "notify.cheats.autostart_not_saved": "No se pudo guardar el ajuste de inicio automático",
+    "notify.cheats.protected": "%s: el código de este juego está protegido en este firmware",
+    "notify.cheats.autostart_stopped": "La consola se detuvo mientras se activaban los trucos. El inicio automático ahora está desactivado para %s.",
     "notify.common.on": "ACTIVADO",
     "notify.common.off": "DESACTIVADO",
     "notify.remote_play.unavailable": "El servicio de Uso a distancia no está disponible",

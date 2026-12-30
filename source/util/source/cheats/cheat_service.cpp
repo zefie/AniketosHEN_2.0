@@ -470,8 +470,7 @@ bool CheatService::beginAutostart(const CheatRequest &request) {
 }
 
 size_t CheatService::stepAutostart(const ProcessIdentity &process, bool last,
-                                   std::vector<std::string> &on,
-                                   std::vector<std::string> &failed) {
+                                   AutostartResult &result) {
   std::lock_guard<std::mutex> lock(mu_);
   if (!runtime_ || runtime_->process.pid != process.pid ||
       runtime_->process.session_generation != process.session_generation) {
@@ -492,15 +491,20 @@ size_t CheatService::stepAutostart(const ProcessIdentity &process, bool last,
         std::any_of(waiting.begin(), waiting.end(), [&](const auto &other) {
           return other.first == item.first;
         });
-    if (!last && (behind || !runtime_->applier.readyToEnable(
-                                runtime_->context, loaded.file, index))) {
+    const auto state =
+        runtime_->applier.readiness(runtime_->context, loaded.file, index);
+    if (state == CheatApplier::Readiness::Protected) {
+      result.blocked.push_back(entry.name);
+      continue;
+    }
+    if (!last && (behind || state == CheatApplier::Readiness::Waiting)) {
       waiting.push_back(item);
       continue;
     }
     std::string status;
     const bool ok = runtime_->applier.toggle(runtime_->context, loaded.file,
                                              index, status, loaded.path) == 0;
-    (ok ? on : failed).push_back(entry.name);
+    (ok ? result.on : result.failed).push_back(entry.name);
   }
   return waiting.size();
 }

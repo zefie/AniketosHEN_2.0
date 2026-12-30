@@ -1797,6 +1797,8 @@
     "notify.cheats.autostart_failed": "สูตรโกงที่เปิดไม่ได้: %s",
     "notify.cheats.autostart_set": "%s: เริ่มอัตโนมัติ %s",
     "notify.cheats.autostart_not_saved": "บันทึกการตั้งค่าเริ่มอัตโนมัติไม่ได้",
+    "notify.cheats.protected": "%s: โค้ดของเกมนี้ถูกป้องกันบนเฟิร์มแวร์นี้",
+    "notify.cheats.autostart_stopped": "เครื่องหยุดทำงานขณะเปิดสูตรโกง ปิดการเริ่มอัตโนมัติสำหรับ %s แล้ว",
     "notify.common.on": "เปิด",
     "notify.common.off": "ปิด",
     "notify.remote_play.unavailable": "บริการเล่นระยะไกลไม่พร้อมใช้งาน",

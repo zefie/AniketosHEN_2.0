@@ -1797,6 +1797,8 @@
     "notify.cheats.autostart_failed": "Cheats que não puderam ser ligados: %s",
     "notify.cheats.autostart_set": "%s: início automático %s",
     "notify.cheats.autostart_not_saved": "Não foi possível salvar o início automático",
+    "notify.cheats.protected": "%s: o código deste jogo é protegido neste firmware",
+    "notify.cheats.autostart_stopped": "O console parou enquanto os cheats eram ligados. O início automático agora está desligado para %s.",
     "notify.common.on": "LIGADO",
     "notify.common.off": "DESLIGADO",
     "notify.remote_play.unavailable": "O serviço de Uso remoto está indisponível",

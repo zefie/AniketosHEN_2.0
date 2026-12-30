@@ -18,6 +18,10 @@ extern "C" {
 
 int aniketos_proc_copyout(pid_t pid, uint64_t va, void *dst, size_t n);
 int aniketos_proc_copyin(pid_t pid, uint64_t va, const void *src, size_t n);
+/* 1: a page of the range is marked execute-only, in the process or in the kernel's
+ * direct map. 0: none is. -1: not loaded or unclear. Reads page tables only, never
+ * the range itself. */
+int aniketos_proc_is_execute_only(pid_t pid, uint64_t va, size_t n);
 int aniketos_proc_dmap_init(pid_t pid, struct aniketos_proc_dmap_ctx *ctx);
 int aniketos_proc_translate(const struct aniketos_proc_dmap_ctx *ctx,
                             uint64_t va, uint64_t *phys,

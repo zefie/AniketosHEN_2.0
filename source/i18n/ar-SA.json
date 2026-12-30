@@ -1797,6 +1797,8 @@
     "notify.cheats.autostart_failed": "غش تعذّر تفعيله: %s",
     "notify.cheats.autostart_set": "%s: التشغيل التلقائي %s",
     "notify.cheats.autostart_not_saved": "تعذّر حفظ إعداد التشغيل التلقائي",
+    "notify.cheats.protected": "%s: شيفرة هذه اللعبة محمية على هذا الإصدار من النظام",
+    "notify.cheats.autostart_stopped": "توقف الجهاز أثناء تفعيل الغش. تم إيقاف التشغيل التلقائي لـ %s.",
     "notify.common.on": "تشغيل",
     "notify.common.off": "إيقاف",
     "notify.remote_play.unavailable": "خدمة اللعب عن بُعد غير متاحة",
