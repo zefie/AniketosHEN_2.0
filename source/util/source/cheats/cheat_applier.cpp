@@ -275,6 +275,10 @@ int CheatApplier::toggle(const game_context_t &game, aniketos_cheat_file_t &file
     const size_t reserve_len = std::max(patch.on_len, patch.off_len);
     Snapshot snapshot;
     snapshot.address = patch.address;
+    if (backend->isProtected(pid, snapshot.address, reserve_len)) {
+      status = status_tr("notify.cheats.protected", entry.name);
+      return -1;
+    }
     snapshot.bytes.resize(reserve_len);
     if (backend->read(pid, snapshot.address, snapshot.bytes.data(),
                       snapshot.bytes.size()) < 0) {
@@ -353,20 +357,20 @@ bool CheatApplier::dependsOnMaster(const aniketos_cheat_file_t &file,
   return is_master_dependent(file, index);
 }
 
-bool CheatApplier::readyToEnable(const game_context_t &game,
-                                 const aniketos_cheat_file_t &file,
-                                 int index) const {
+CheatApplier::Readiness
+CheatApplier::readiness(const game_context_t &game,
+                        const aniketos_cheat_file_t &file, int index) const {
   if (file.cheats == nullptr || index < 0 ||
       static_cast<size_t>(index) >= file.cheat_count) {
-    return false;
+    return Readiness::Waiting;
   }
   const aniketos_cheat_entry_t &entry = file.cheats[index];
   if (entry.patch_count != 0 && entry.patches == nullptr) {
-    return false;
+    return Readiness::Waiting;
   }
   auto backend = MemoryBackendFactory::create(util_system_fw_major());
   if (!backend) {
-    return false;
+    return Readiness::Waiting;
   }
   const char *name =
       entry.module_name[0] != '\0' ? entry.module_name : game.process_name;
@@ -374,10 +378,10 @@ bool CheatApplier::readyToEnable(const game_context_t &game,
   util_module_info_t module{};
   if (util_find_module(pid, name, &module) < 0 &&
       util_find_module_in_app(game.appid, name, &pid, &module) < 0) {
-    return false;
+    return Readiness::Waiting;
   }
   if (is_master_dependent(file, index)) {
-    return true;
+    return Readiness::Ready;
   }
   util_module_info_t ps2_module{};
   const bool is_ps2 =
@@ -389,17 +393,20 @@ bool CheatApplier::readyToEnable(const game_context_t &game,
     if (bytes.empty()) {
       continue;
     }
-    if (backend->read(pid,
-                      resolve_address(patch, is_ps2, module.sections[0].vaddr),
-                      bytes.data(), bytes.size()) < 0) {
-      return false;
+    const uint64_t address =
+        resolve_address(patch, is_ps2, module.sections[0].vaddr);
+    if (backend->isProtected(pid, address, bytes.size())) {
+      return Readiness::Protected;
+    }
+    if (backend->read(pid, address, bytes.data(), bytes.size()) < 0) {
+      return Readiness::Waiting;
     }
     if (std::memcmp(bytes.data(), patch.off, patch.off_len) != 0 &&
         std::memcmp(bytes.data(), patch.on, patch.on_len) != 0) {
-      return false;
+      return Readiness::Waiting;
     }
   }
-  return true;
+  return Readiness::Ready;
 }
 
 void CheatApplier::clearOwnership() { active_ranges_.clear(); }

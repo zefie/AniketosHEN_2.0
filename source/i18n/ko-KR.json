@@ -1795,6 +1795,8 @@
     "notify.cheats.autostart_failed": "켜지 못한 치트: %s",
     "notify.cheats.autostart_set": "%s: 자동 시작 %s",
     "notify.cheats.autostart_not_saved": "자동 시작 설정을 저장하지 못했습니다",
+    "notify.cheats.protected": "%s: 이 펌웨어에서는 이 게임의 코드가 보호되어 있습니다",
+    "notify.cheats.autostart_stopped": "치트를 켜는 동안 본체가 멈췄습니다. %s 자동 시작을 껐습니다.",
     "notify.common.on": "켜짐",
     "notify.common.off": "꺼짐",
     "notify.remote_play.unavailable": "리모트 플레이 서비스를 사용할 수 없습니다",

@@ -6,6 +6,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <fcntl.h>
 #include <fstream>
 #include <iterator>
 #include <pthread.h>
@@ -14,6 +15,7 @@
 #include <vector>
 
 #include "cheats/cheat_service.hpp"
+#include "cheats/i_memory_backend.hpp"
 #include "cheats/runtime.h"
 #include "connect/http.hpp"
 #include "onion_cjson.hpp"
@@ -30,6 +32,7 @@ namespace aniketos::cheats {
 namespace {
 
 constexpr const char *kPath = ANIKETOS_DATA_ROOT "/cheat_autostart.json";
+constexpr const char *kMarkerPath = ANIKETOS_DATA_ROOT "/cheat_autostart.running";
 constexpr useconds_t kIdlePollUs = 200 * 1000;
 constexpr useconds_t kApplyPollUs = 50 * 1000;
 constexpr auto kGiveUp = std::chrono::seconds(60);
@@ -38,6 +41,57 @@ constexpr auto kGiveUp = std::chrono::seconds(60);
 constexpr auto kSettle = std::chrono::seconds(15);
 
 using Clock = std::chrono::steady_clock;
+
+void flush(const char *path) {
+  const int fd = open(path, O_RDONLY);
+  if (fd < 0)
+    return;
+  (void)fsync(fd);
+  close(fd);
+}
+
+std::string read_text(const char *path) {
+  std::ifstream input(path, std::ios::binary);
+  return std::string((std::istreambuf_iterator<char>(input)),
+                     std::istreambuf_iterator<char>());
+}
+
+// Names the game on the disk while its memory is being touched. If the console
+// stops there, the file is still present at the next start.
+class RunMarker {
+public:
+  ~RunMarker() {
+    if (!set_)
+      return;
+    unlink(kMarkerPath);
+    flush(ANIKETOS_DATA_ROOT);
+  }
+
+  bool set(const std::string &title_id) {
+    set_ = write_file_atomic(kMarkerPath, title_id.data(), title_id.size());
+    if (set_) {
+      flush(kMarkerPath);
+      flush(ANIKETOS_DATA_ROOT);
+    }
+    return set_;
+  }
+
+private:
+  bool set_ = false;
+};
+
+void recover_from_stop() {
+  if (access(kMarkerPath, F_OK) != 0)
+    return;
+  const std::string title_id = read_text(kMarkerPath);
+  if (!title_id.empty()) {
+    if (!CheatAutostart::instance().removeTitle(title_id))
+      return;
+    aniketos_notify(true, "notify.cheats.autostart_stopped", title_id.c_str());
+  }
+  unlink(kMarkerPath);
+  flush(ANIKETOS_DATA_ROOT);
+}
 
 std::string join(const std::vector<std::string> &names) {
   std::string text;
@@ -78,29 +132,39 @@ bool apply_to(const CheatRequest &request) {
   const auto deadline = Clock::now() + kGiveUp;
   if (!service.beginAutostart(request))
     return false;
-  std::vector<std::string> on;
-  std::vector<std::string> failed;
+  RunMarker marker;
+  if (util_system_fw_major() >= kExecuteOnlyFirmware &&
+      !marker.set(request.game.title_id)) {
+    aniketos_notify(true, "notify.cheats.autostart_failed",
+                    request.game.title_id.c_str());
+    return true;
+  }
+  AutostartResult result;
   while (aniketos_proc_is_alive(request.process->pid)) {
-    if (on.empty() && failed.empty() && !still_the_same(*request.process))
+    if (result.empty() && !still_the_same(*request.process))
       return false;
     const bool last = Clock::now() >= deadline;
-    if (service.stepAutostart(*request.process, last, on, failed) == 0)
+    if (service.stepAutostart(*request.process, last, result) == 0)
       break;
     usleep(kApplyPollUs);
   }
   if (!aniketos_proc_is_alive(request.process->pid))
     return true;
-  if (!on.empty()) {
+  if (!result.on.empty()) {
     web::sse_broadcast("changed", "{\"domain\":\"cheats\"}");
-    aniketos_notify(true, "notify.cheats.autostart_on", join(on).c_str());
+    aniketos_notify(true, "notify.cheats.autostart_on", join(result.on).c_str());
   }
-  if (!failed.empty())
+  if (!result.failed.empty())
     aniketos_notify(true, "notify.cheats.autostart_failed",
-                    join(failed).c_str());
+                    join(result.failed).c_str());
+  if (!result.blocked.empty())
+    aniketos_notify(true, "notify.cheats.protected",
+                    join(result.blocked).c_str());
   return true;
 }
 
 void *watch(void *) {
+  recover_from_stop();
   pid_t seen_pid = 0;
   uint64_t seen_generation = 0;
   bool done = false;
@@ -154,11 +218,9 @@ void CheatAutostart::loadLocked() {
   if (loaded_)
     return;
   loaded_ = true;
-  std::ifstream input(kPath, std::ios::binary);
-  if (!input)
+  const std::string text = read_text(kPath);
+  if (text.empty())
     return;
-  const std::string text((std::istreambuf_iterator<char>(input)),
-                         std::istreambuf_iterator<char>());
   onion_cjson::Root root(text);
   const cJSON *list = root ? onion_cjson::item(root.get(), "cheats") : nullptr;
   if (!cJSON_IsArray(list))
@@ -217,6 +279,19 @@ bool CheatAutostart::set(const std::string &id, bool on) {
     return false;
   ids_ = std::move(next);
   return true;
+}
+
+bool CheatAutostart::removeTitle(const std::string &title_id) {
+  std::lock_guard<std::mutex> lock(mu_);
+  loadLocked();
+  const size_t before = ids_.size();
+  std::erase_if(ids_, [&](const std::string &id) {
+    aniketos_cheat_filename_t parts{};
+    return aniketos_cheat_parse_filename(id.substr(0, id.find('|')).c_str(),
+                                         &parts) == 0 &&
+           title_id == parts.title_id;
+  });
+  return ids_.size() == before || saveLocked(ids_);
 }
 
 void start_cheat_autostart() {

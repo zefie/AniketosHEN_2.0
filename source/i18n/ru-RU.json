@@ -1795,6 +1795,8 @@
     "notify.cheats.autostart_failed": "Не удалось включить читы: %s",
     "notify.cheats.autostart_set": "%s: автозапуск %s",
     "notify.cheats.autostart_not_saved": "Не удалось сохранить настройку автозапуска",
+    "notify.cheats.protected": "%s: код этой игры защищён на этой прошивке",
+    "notify.cheats.autostart_stopped": "Консоль остановилась при включении читов. Автозапуск теперь выключен для %s.",
     "notify.common.on": "ВКЛ",
     "notify.common.off": "ВЫКЛ",
     "notify.remote_play.unavailable": "Сервис Дистанционной игры недоступен",

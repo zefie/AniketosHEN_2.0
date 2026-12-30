@@ -1795,6 +1795,8 @@
     "notify.cheats.autostart_failed": "Trucchi che non è stato possibile attivare: %s",
     "notify.cheats.autostart_set": "%s: avvio automatico %s",
     "notify.cheats.autostart_not_saved": "Impossibile salvare l’impostazione di avvio automatico",
+    "notify.cheats.protected": "%s: il codice di questo gioco è protetto su questo firmware",
+    "notify.cheats.autostart_stopped": "La console si è arrestata durante l’attivazione dei trucchi. L’avvio automatico ora è disattivato per %s.",
     "notify.common.on": "ON",
     "notify.common.off": "OFF",
     "notify.remote_play.unavailable": "Il servizio Riproduzione remota non è disponibile",

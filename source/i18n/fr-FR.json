@@ -1795,6 +1795,8 @@
     "notify.cheats.autostart_failed": "Codes qui n’ont pas pu être activés : %s",
     "notify.cheats.autostart_set": "%s : démarrage automatique %s",
     "notify.cheats.autostart_not_saved": "Le réglage de démarrage automatique n’a pas pu être enregistré",
+    "notify.cheats.protected": "%s : le code de ce jeu est protégé sur ce firmware",
+    "notify.cheats.autostart_stopped": "La console s’est arrêtée pendant l’activation des codes. Le démarrage automatique est désormais désactivé pour %s.",
     "notify.common.on": "ACTIVÉ",
     "notify.common.off": "DÉSACTIVÉ",
     "notify.remote_play.unavailable": "Le service Lecture à distance est indisponible",

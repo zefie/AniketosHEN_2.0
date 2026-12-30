@@ -27,6 +27,14 @@ struct LoadedCheatFile {
   LoadedCheatFile &operator=(const LoadedCheatFile &) = delete;
 };
 
+struct AutostartResult {
+  std::vector<std::string> on;
+  std::vector<std::string> failed;
+  std::vector<std::string> blocked; // the game's code is execute-only
+
+  bool empty() const { return on.empty() && failed.empty() && blocked.empty(); }
+};
+
 class CheatService {
 public:
   static CheatService &instance();
@@ -45,8 +53,7 @@ public:
   // Switches on what is ready and returns how many cheats still wait. `last`
   // tries the waiting ones anyway, as a press on their switch would.
   size_t stepAutostart(const ProcessIdentity &process, bool last,
-                       std::vector<std::string> &on,
-                       std::vector<std::string> &failed);
+                       AutostartResult &result);
 
   CheatService(const CheatService &) = delete;
   CheatService &operator=(const CheatService &) = delete;

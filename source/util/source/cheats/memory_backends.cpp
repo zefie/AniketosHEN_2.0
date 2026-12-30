@@ -73,24 +73,42 @@ public:
 
 class KdirectBackend final : public IMemoryBackend {
 public:
+  explicit KdirectBackend(bool guarded) : guarded_(guarded) {}
+
   int read(pid_t pid, uint64_t addr, void *buf, size_t len) override {
-    return aniketos_proc_copyout(pid, addr, buf, len);
+    return mayTouch(pid, addr, len)
+               ? aniketos_proc_copyout(pid, addr, buf, len)
+               : -1;
   }
 
   int write(pid_t pid, uint64_t addr, const void *buf, size_t len) override {
-    return aniketos_proc_copyin(pid, addr, buf, len);
+    return mayTouch(pid, addr, len)
+               ? aniketos_proc_copyin(pid, addr, buf, len)
+               : -1;
   }
 
   int mapCodeCave(pid_t pid, uint64_t addr, size_t len) override {
     return mapCodeCaveCommon(pid, addr, len);
   }
+
+  bool isProtected(pid_t pid, uint64_t addr, size_t len) override {
+    return guarded_ && aniketos_proc_is_execute_only(pid, addr, len) == 1;
+  }
+
+private:
+  // A page that is not loaded or cannot be judged counts as no.
+  bool mayTouch(pid_t pid, uint64_t addr, size_t len) const {
+    return !guarded_ || aniketos_proc_is_execute_only(pid, addr, len) == 0;
+  }
+
+  const bool guarded_;
 };
 
 }
 
 std::unique_ptr<IMemoryBackend> MemoryBackendFactory::create(uint32_t fw_major) {
   if (fw_major >= kKdirectMinFirmware) {
-    return std::make_unique<KdirectBackend>();
+    return std::make_unique<KdirectBackend>(fw_major >= kExecuteOnlyFirmware);
   }
   return std::make_unique<MdbgBackend>();
 }

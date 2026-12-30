@@ -22,6 +22,7 @@ public:
   bool any();
   bool hasFile(const std::string &path);
   bool set(const std::string &id, bool on);
+  bool removeTitle(const std::string &title_id);
 
 private:
   void loadLocked();
