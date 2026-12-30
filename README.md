@@ -208,7 +208,7 @@ Opened with a **touchpad click** on the Home screen. It uses the Kabuki style wi
 ### Toolbox
 
 - Native pages in system Settings and the quick menu.
-- **HEN Update Manager**: checks releases from [Andrew-dll/AniketosHEN_2.0](https://github.com/Andrew-dll/AniketosHEN_2.0/releases) at boot once per version, displays installed and latest version, verifies SHA-256, Ed25519 signature and ELF header, stages updates in `/data/AniketosHEN_2.0/update/`, supports retry and boot override.
+- **HEN Update Manager**: checks <https://the.midnightchannel.net/ps5/aniketoshen/> at boot once per version, displays installed and latest version, verifies SHA-256, Ed25519 signature and ELF header, stages updates in `/data/AniketosHEN_2.0/update/`, supports retry and boot override.
 - **Payload Manager**: Installed Payloads, Autostart, Included Payloads, Browse Catalog and Catalog settings.
 - **Package Installer**: package discovery and install from internal storage, `/data`, `/data/pkg`, USB drives and extended storage; plus the web queue server on port `9090`.
 - **Plugins**: plugin inventory and management.
