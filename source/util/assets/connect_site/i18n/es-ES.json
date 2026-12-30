@@ -149,6 +149,9 @@
  "catalog.update.title": "¿Actualizar {name}?",
  "catalog.updated": "Actualizado",
  "catalog.wait": "Espera a que termine la tarea actual del catálogo.",
+ "cheats.autostart.note": "El inicio automático se puede ajustar ahora y se aplica la próxima vez que se inicie el juego.",
+ "cheats.col.autostart": "Autoinicio",
+ "cheats.col.enabled": "Activado",
  "cheats.collection.count": {
   "one": "{count} en la colección",
   "many": "{count} en la colección",

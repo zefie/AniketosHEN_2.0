@@ -147,6 +147,9 @@
  "catalog.update.title": "อัปเดต {name} ไหม",
  "catalog.updated": "อัปเดตแล้ว",
  "catalog.wait": "รอให้งานแค็ตตาล็อกปัจจุบันเสร็จก่อน",
+ "cheats.autostart.note": "ตั้งค่าเริ่มอัตโนมัติได้ตอนนี้ และจะใช้เมื่อเริ่มเกมครั้งถัดไป",
+ "cheats.col.autostart": "อัตโนมัติ",
+ "cheats.col.enabled": "เปิดใช้",
  "cheats.collection.count": {
   "other": "{count} รายการในชุดสูตรโกง"
  },

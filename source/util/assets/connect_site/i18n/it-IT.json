@@ -149,6 +149,9 @@
  "catalog.update.title": "Aggiornare {name}?",
  "catalog.updated": "Aggiornato",
  "catalog.wait": "Attendi l'operazione in corso sul catalogo.",
+ "cheats.autostart.note": "L’avvio automatico si può impostare ora e vale dal prossimo avvio del gioco.",
+ "cheats.col.autostart": "Auto",
+ "cheats.col.enabled": "Attivo",
  "cheats.collection.count": {
   "one": "{count} nella raccolta",
   "many": "{count} nella raccolta",

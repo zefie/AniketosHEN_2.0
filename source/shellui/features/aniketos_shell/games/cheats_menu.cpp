@@ -39,15 +39,16 @@ namespace Reflect = AniketosUI::Reflect;
 
 constexpr float kMarginX = 96.0f;
 constexpr float kMarginY = 96.0f;
-constexpr float kWidth = 365.0f;
+constexpr float kWidth = 460.0f;
 constexpr float kTitleHeight = 46.0f;
 constexpr float kSubtitleHeight = 22.0f;
 constexpr float kRowHeight = 37.0f;
 constexpr float kFooterHeight = 37.0f;
+constexpr float kColumnsHeight = 24.0f;
+constexpr float kColumnWidth = 92.0f;
 constexpr float kEdge = 2.0f;
 constexpr float kTextLeft = 6.0f;
 constexpr float kTextRight = 10.0f;
-constexpr float kValueGap = 24.0f;
 constexpr int kTitleFont = 36;
 constexpr int kSubtitleFont = 18;
 constexpr int kRowFont = 27;
@@ -64,6 +65,8 @@ constexpr Color kBlack{0.0f, 0.0f, 0.0f, 1.0f};
 constexpr Color kTitleOutline{0.0f, 0.0f, 0.0f, 0.85f};
 constexpr Color kOff{0.86f, 0.0f, 0.0f, 1.0f};
 constexpr Color kOn{0.10f, 0.78f, 0.10f, 1.0f};
+constexpr Color kOnLight{0.0f, 0.50f, 0.0f, 1.0f};
+constexpr Color kCell{0.0f, 0.016f, 0.035f, 1.0f};
 constexpr Color kClear{0.0f, 0.0f, 0.0f, 0.0f};
 
 constexpr const char *kRootName = "id_aniketos_cheats_menu";
@@ -112,10 +115,13 @@ struct Widgets {
   MonoObject *subtitle = nullptr;
   MonoObject *body = nullptr;
   MonoObject *highlight = nullptr;
+  MonoObject *cell = nullptr;
+  MonoObject *columns[2] = {};
   MonoObject *footer = nullptr;
   MonoObject *footer_label = nullptr;
   MonoObject *names[kMaxRows] = {};
   MonoObject *values[kMaxRows] = {};
+  MonoObject *autos[kMaxRows] = {};
 };
 
 Pui::Runtime s_pui;
@@ -230,20 +236,25 @@ bool create_widgets(MonoObject *host) {
   w.header = panel(w.root, "id_cheats_menu_header");
   w.footer = panel(w.root, "id_cheats_menu_footer");
   w.highlight = panel(w.root, "id_cheats_menu_highlight");
+  w.cell = panel(w.root, "id_cheats_menu_cell");
   for (int i = 0; i < 4; ++i)
     w.edges[i] = panel(w.root, "id_cheats_menu_edge");
   w.title = label(w.root, "id_cheats_menu_title", title_font, 1);
   w.subtitle = label(w.root, "id_cheats_menu_subtitle", subtitle_font, 1);
   w.footer_label = label(w.root, "id_cheats_menu_footer_text", footer_font, 1);
+  for (MonoObject *&column : w.columns)
+    column = label(w.root, "id_cheats_menu_column", subtitle_font, 1);
   for (int i = 0; i < kMaxRows; ++i) {
     w.names[i] = label(w.root, "id_cheats_menu_row", row_font, 0);
-    w.values[i] = label(w.root, "id_cheats_menu_value", row_font, 2);
+    w.values[i] = label(w.root, "id_cheats_menu_value", row_font, 1);
+    w.autos[i] = label(w.root, "id_cheats_menu_auto", row_font, 1);
   }
   if (!w.body || !w.header || !w.footer || !w.highlight || !w.title ||
-      !w.subtitle || !w.footer_label)
+      !w.subtitle || !w.footer_label || !w.cell || !w.columns[0] ||
+      !w.columns[1])
     return false;
   for (int i = 0; i < kMaxRows; ++i)
-    if (!w.names[i] || !w.values[i])
+    if (!w.names[i] || !w.values[i] || !w.autos[i])
       return false;
   if (outline) {
     Set_Property(s_pui.label, w.title, "EnableThemedShadowColor", false);
@@ -251,6 +262,9 @@ bool create_widgets(MonoObject *host) {
   }
   Pui::PanelColor(s_pui, w.body, kBody);
   Pui::PanelColor(s_pui, w.highlight, kWhite);
+  Pui::PanelColor(s_pui, w.cell, kCell);
+  for (MonoObject *column : w.columns)
+    label_color(column, kWhite);
   label_color(w.title, kWhite);
   label_color(w.subtitle, kWhite);
   label_color(w.footer_label, kWhite);
@@ -308,6 +322,7 @@ Target s_target = Target::Overlay;
 CheatsList::List s_list;
 int s_group = -1;
 int s_selected = 0;
+int s_column = 0; // 0: the cheat, 1: its autostart
 int s_top = 0;
 int s_return_selected = 0;
 bool s_toggle_pending = false;
@@ -316,7 +331,12 @@ int s_trimming[kMaxRows] = {};
 uintptr_t s_open_focus = 0;
 bool s_hidden = false;
 int s_focus_frames = 0;
-std::vector<std::pair<int, int>> s_native_rows;
+struct NativeRow {
+  int group = -1;
+  int index = -1;
+  bool autostart = false;
+};
+std::vector<NativeRow> s_native_rows;
 uint32_t s_native_scene = 0;
 std::vector<ToggleRequest> s_toggle_queue;
 std::vector<bool> s_native_wanted;
@@ -370,8 +390,10 @@ void layout() {
 
   const std::string title =
       main ? kTitleText : s_list.groups[s_group].label;
-  const float value_width = text_width("Off", kRowFont) + kTextRight;
-  const float header_h = kTitleHeight + (main ? kSubtitleHeight : 0.0f);
+  const float columns_h = on_file_list() ? 0.0f : kColumnsHeight;
+  const float columns_y = kTitleHeight + (main ? kSubtitleHeight : 0.0f);
+  const float header_h = columns_y + columns_h;
+  const float column_x[2] = {kWidth - 2 * kColumnWidth, kWidth - kColumnWidth};
   const float footer_h = main ? kFooterHeight : 0.0f;
   const float body_h = visible * kRowHeight;
   const float height = header_h + body_h + footer_h;
@@ -406,7 +428,21 @@ void layout() {
   for (MonoObject *object : w.edges)
     Pui::PanelColor(s_pui, object, bar);
 
+  const char *const column_text[2] = {
+      toolbox_i18n::tr("cheats.enabled"),
+      toolbox_i18n::tr("cheats.autostart")};
+  for (int i = 0; i < 2; ++i) {
+    Pui::LabelGeometry(s_pui, w.columns[i], column_x[i], columns_y,
+                       columns_h > 0.0f ? kColumnWidth : 0.0f, columns_h);
+    Pui::LabelText(s_pui, w.columns[i], columns_h > 0.0f ? column_text[i] : "");
+  }
+
   const int selected_row = s_selected - s_top;
+  const bool cell = !on_file_list() && visible > 0;
+  Pui::PanelGeometry(s_pui, w.cell, column_x[s_column] + 3.0f,
+                     header_h + selected_row * kRowHeight + 3.0f,
+                     cell ? kColumnWidth - 6.0f : 0.0f,
+                     cell ? kRowHeight - 6.0f : 0.0f);
   Pui::PanelGeometry(s_pui, w.highlight, 0,
                      header_h + selected_row * kRowHeight,
                      visible > 0 ? kWidth : 0.0f,
@@ -414,11 +450,14 @@ void layout() {
   for (int row = 0; row < kMaxRows; ++row) {
     MonoObject *name = w.names[row];
     MonoObject *value = w.values[row];
+    MonoObject *autostart = w.autos[row];
     if (row >= visible) {
       Pui::LabelText(s_pui, name, "");
       Pui::LabelText(s_pui, value, "");
       Pui::LabelGeometry(s_pui, name, 0, 0, 0, 0);
       Pui::LabelGeometry(s_pui, value, 0, 0, 0, 0);
+      Pui::LabelText(s_pui, autostart, "");
+      Pui::LabelGeometry(s_pui, autostart, 0, 0, 0, 0);
       name_trimming(row, false);
       continue;
     }
@@ -428,7 +467,7 @@ void layout() {
     label_color(name, selected ? kBlack : kWhite);
     const float name_width =
         on_file_list() ? kWidth - kTextLeft - kTextRight
-                       : kWidth - kTextLeft - kValueGap - value_width;
+                       : kWidth - kTextLeft - kTextRight - 2 * kColumnWidth;
     const std::string &text = on_file_list()
                                   ? s_list.groups[index].label
                                   : s_list.groups[s_group].cheats[index].name;
@@ -437,13 +476,23 @@ void layout() {
     name_trimming(row, selected && text_width(text, kRowFont) > name_width);
     if (on_file_list()) {
       Pui::LabelText(s_pui, value, "");
+      Pui::LabelText(s_pui, autostart, "");
       continue;
     }
     const Cheat &cheat = s_list.groups[s_group].cheats[index];
-    Pui::LabelGeometry(s_pui, value, kWidth - kTextRight - value_width, row_y,
-                       value_width, kRowHeight);
+    Pui::LabelGeometry(s_pui, value, column_x[0], row_y, kColumnWidth,
+                       kRowHeight);
     Pui::LabelText(s_pui, value, cheat.enabled ? "On" : "Off");
-    label_color(value, cheat.enabled ? kOn : kOff);
+    // On the white row the other column needs a darker green to stay readable.
+    label_color(value, cheat.enabled
+                           ? (selected && s_column != 0 ? kOnLight : kOn)
+                           : kOff);
+    Pui::LabelGeometry(s_pui, autostart, column_x[1], row_y, kColumnWidth,
+                       kRowHeight);
+    Pui::LabelText(s_pui, autostart, cheat.autostart ? "On" : "Off");
+    label_color(autostart, cheat.autostart
+                               ? (selected && s_column != 1 ? kOnLight : kOn)
+                               : kOff);
   }
 }
 
@@ -453,6 +502,7 @@ constexpr const char *kGlyphCross = "\xEF\xA2\x81";
 constexpr const char *kGlyphCircle = "\xEF\xA2\x80";
 int s_presses = 0;
 int s_busy_group = -1, s_busy_index = -1;
+bool s_busy_autostart = false;
 
 std::string file_name(const Group &group) {
   if (group.cheats.empty())
@@ -509,6 +559,9 @@ void kabuki_view() {
   const bool many = s_list.groups.size() > 1;
   v.page = files ? "files" : std::to_string(s_group);
   v.selected = s_selected;
+  v.column = s_column;
+  v.columns[0] = toolbox_i18n::tr("cheats.enabled");
+  v.columns[1] = toolbox_i18n::tr("cheats.autostart");
   v.presses = s_presses;
   v.hidden = s_hidden;
   v.rows.clear();
@@ -544,8 +597,11 @@ void kabuki_view() {
       row.name = cheat.name;
       row.is_switch = true;
       row.on = cheat.enabled;
-      row.busy = s_toggle_pending && s_busy_group == s_group &&
-                 s_busy_index == static_cast<int>(i);
+      row.autostart = cheat.autostart;
+      const bool busy = s_toggle_pending && s_busy_group == s_group &&
+                        s_busy_index == static_cast<int>(i);
+      row.busy = busy && !s_busy_autostart;
+      row.autostart_busy = busy && s_busy_autostart;
       on += cheat.enabled ? 1 : 0;
       v.rows.push_back(std::move(row));
     }
@@ -613,6 +669,7 @@ bool open_menu(CheatsList::List &&list, bool kabuki = false) {
   s_group = s_list.groups.size() == 1 ? 0 : -1;
   s_selected = 0;
   s_top = 0;
+  s_column = 0;
   s_return_selected = 0;
   s_toggle_pending = false;
   std::fill(std::begin(s_trimming), std::end(s_trimming), kTrimEllipsis);
@@ -683,7 +740,14 @@ bool open_native(int focus) {
       if (s_list.groups.size() > 1)
         item.description = group.label;
       items.push_back(item);
-      s_native_rows.push_back({static_cast<int>(g), static_cast<int>(c)});
+      s_native_rows.push_back({static_cast<int>(g), static_cast<int>(c), false});
+      s_native_wanted.push_back(item.on);
+      item.title = std::string("　　") +
+                   toolbox_i18n::tr("cheats.autostart");
+      item.on = group.cheats[c].autostart;
+      item.description.clear();
+      items.push_back(item);
+      s_native_rows.push_back({static_cast<int>(g), static_cast<int>(c), true});
       s_native_wanted.push_back(item.on);
     }
   }
@@ -692,7 +756,7 @@ bool open_native(int focus) {
   footer.description = kSubtitleText;
   footer.enabled = false;
   items.push_back(footer);
-  s_native_rows.push_back({-1, -1});
+  s_native_rows.push_back({});
   s_native_wanted.push_back(false);
 
   MonoObject *scene = Reflect::Target(s_native_scene);
@@ -727,11 +791,11 @@ void start_native(CheatsList::List &&list) {
   }
 }
 
-void queue_toggle(int group, int index, bool enabled) {
+void queue_toggle(int group, int index, bool autostart, bool enabled) {
   const Cheat &cheat = s_list.groups[group].cheats[index];
   s_toggle_queue.push_back({s_list.session_id, cheat.key, enabled,
                             static_cast<size_t>(group),
-                            static_cast<size_t>(index)});
+                            static_cast<size_t>(index), autostart});
 }
 
 void run_toggle_queue() {
@@ -753,12 +817,13 @@ void tick_native() {
   }
   for (size_t row = 0; row < s_native_rows.size(); ++row) {
     bool on = false;
-    if (s_native_rows[row].first < 0 ||
+    if (s_native_rows[row].group < 0 ||
         !SystemDialogs::NativeMenuSwitch(static_cast<int>(row), &on) ||
         on == s_native_wanted[row])
       continue;
     s_native_wanted[row] = on;
-    queue_toggle(s_native_rows[row].first, s_native_rows[row].second, on);
+    queue_toggle(s_native_rows[row].group, s_native_rows[row].index,
+                 s_native_rows[row].autostart, on);
   }
   run_toggle_queue();
 }
@@ -767,13 +832,16 @@ void request_toggle(size_t group, size_t index) {
   if (s_toggle_pending)
     return;
   const Cheat &cheat = s_list.groups[group].cheats[index];
+  const bool autostart = s_column == 1;
+  const bool on = autostart ? cheat.autostart : cheat.enabled;
   s_toggle_pending = CheatsList::StartToggle(
-      {s_list.session_id, cheat.key, !cheat.enabled, group, index});
+      {s_list.session_id, cheat.key, !on, group, index, autostart});
   if (!s_toggle_pending)
     return;
   s_busy_group = static_cast<int>(group);
   s_busy_index = static_cast<int>(index);
-  play(cheat.enabled ? AniketosUI::Kit::Sound::SwitchOff
+  s_busy_autostart = autostart;
+  play(on ? AniketosUI::Kit::Sound::SwitchOff
                      : AniketosUI::Kit::Sound::SwitchOn);
 }
 
@@ -788,6 +856,14 @@ void handle_input(uint32_t down, uint32_t repeated) {
       next = wrap ? 0 : count - 1;
     if (next != s_selected) {
       s_selected = next;
+      s_dirty = true;
+      play(AniketosUI::Kit::Sound::FocusMove);
+    }
+  }
+  if (count > 0 && !on_file_list() && (down & (Left | Right))) {
+    const int next = (down & Right) ? 1 : 0;
+    if (next != s_column) {
+      s_column = next;
       s_dirty = true;
       play(AniketosUI::Kit::Sound::FocusMove);
     }
@@ -873,7 +949,7 @@ void take_job_result() {
     return;
   Cheat &cheat = s_list.groups[result.group].cheats[result.index];
   if (result.ok) {
-    cheat.enabled = result.enabled;
+    (result.autostart ? cheat.autostart : cheat.enabled) = result.enabled;
     s_dirty = true;
     return;
   }
@@ -884,8 +960,9 @@ void take_job_result() {
   if (s_state == State::Native) {
     int focus = 0;
     for (size_t row = 0; row < s_native_rows.size(); ++row)
-      if (s_native_rows[row].first == static_cast<int>(result.group) &&
-          s_native_rows[row].second == static_cast<int>(result.index))
+      if (s_native_rows[row].group == static_cast<int>(result.group) &&
+          s_native_rows[row].index == static_cast<int>(result.index) &&
+          s_native_rows[row].autostart == result.autostart)
         focus = static_cast<int>(row);
     if (!open_native(focus))
       close_menu(true);

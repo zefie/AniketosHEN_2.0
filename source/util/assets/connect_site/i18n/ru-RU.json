@@ -150,6 +150,9 @@
  "catalog.update.title": "Обновить {name}?",
  "catalog.updated": "Обновлено",
  "catalog.wait": "Дождитесь окончания текущей задачи каталога.",
+ "cheats.autostart.note": "Автозапуск можно настроить сейчас, он сработает при следующем запуске игры.",
+ "cheats.col.autostart": "Автозапуск",
+ "cheats.col.enabled": "Включён",
  "cheats.collection.count": {
   "one": "{count} в коллекции",
   "few": "{count} в коллекции",

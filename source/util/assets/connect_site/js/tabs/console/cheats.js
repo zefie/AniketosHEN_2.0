@@ -13,7 +13,8 @@ import { prependPlatform } from '../../ui/platform.js';
 import { t, tn, fmtNum } from '../../i18n.js';
 
 let games = null, query = '', view = null; // view: the last page drawn {id, el, reload}
-const busy = new Set(); // cheat keys with a switch in flight
+const busy = new Set(); // cheat keys with a switch in flight ('auto:' + key for the autostart switch)
+const AUTO = 'auto:';
 
 const crumb = (label, to) => h('div', { class: 'crumb' }, h('button', { class: 'btn ghost sm', type: 'button', 'aria-label': t('common.back'), onclick: to }, icon('back'), label));
 const section = (label, ...kids) => h('div', { class: 'section' }, label ? sectionLabel(label) : null, kids);
@@ -33,22 +34,29 @@ function reasonText(d) {
 
 // Groups of cheat rows. Same cheats as last time: only the switches move (no flicker on SSE refetches).
 function paintGroups(box, d) {
-  const sig = d.session + '\n' + d.groups.map((g) => g.cheats.map((c) => c.key).join('\n')).join('\n');
+  const sig = d.session + '\n' + d.can_autostart + '\n' + d.groups.map((g) => g.cheats.map((c) => c.key).join('\n')).join('\n');
   if (box.dataset.sig === sig) {
     for (const g of d.groups) for (const c of g.cheats) {
       const sw = box.querySelector(`[data-key="${CSS.escape(c.key)}"]`);
       if (sw && !busy.has(c.key)) setSwitch(sw, c.enabled);
+      const au = box.querySelector(`[data-key="${CSS.escape(AUTO + c.key)}"]`);
+      if (au && !busy.has(AUTO + c.key)) setSwitch(au, c.autostart);
     }
     return;
   }
   box.dataset.sig = sig;
   clear(box, d.groups.map((g) => [
     sectionLabel([g.authors.join(', '), g.format].filter(Boolean).join(' · ') || t('cheats.title')),
-    h('div', { class: 'list' }, g.cheats.map((c) => {
-      const sw = switchEl(c.enabled, (next, b) => flip(d, c, b, next), c.name);
+    h('div', { class: 'list' },
+      h('div', { class: 'row chd' }, h('span', { class: 'tx' }), h('span', { class: 'end csw' }, h('span', { text: t('cheats.col.enabled') }), h('span', { text: t('cheats.col.autostart') }))),
+      g.cheats.map((c) => {
+      const sw = switchEl(c.enabled, (next, b) => flip(d, c, b, next), c.name + ' · ' + t('cheats.col.enabled'));
       sw.dataset.key = c.key;
       sw.disabled = !d.live;
-      const r = row({ t: c.name || t('cheats.one'), s: c.description || null, end: sw, cls: 'cht' + (d.live ? '' : ' ro'), tap: d.live ? () => sw.click() : null });
+      const au = switchEl(c.autostart, (next, b) => flipAuto(d, c, b, next), c.name + ' · ' + t('cheats.col.autostart'));
+      au.dataset.key = AUTO + c.key;
+      au.disabled = !d.can_autostart;
+      const r = row({ t: c.name || t('cheats.one'), s: c.description || null, end: h('span', { class: 'csw' }, sw, au), cls: 'cht' + (d.live ? '' : ' ro'), tap: d.live ? () => sw.click() : null });
       r.dataset.q = (c.name + ' ' + c.description).toLowerCase();
       return r;
     }))]));
@@ -78,13 +86,33 @@ async function flip(d, c, sw, next) {
   }
 }
 
+// Autostart is saved on the PS5 and used at the game's next start, so it also moves while the game is closed.
+async function flipAuto(d, c, sw, next) {
+  const id = AUTO + c.key;
+  if (!d.can_autostart || busy.has(id)) return;
+  busy.add(id);
+  setSwitch(sw, next);
+  sw.disabled = true;
+  try {
+    await post(`/cheats/${enc(d.title_id)}/autostart`, { key: c.key, enabled: next });
+    c.autostart = next;
+  } catch (e) {
+    setSwitch(sw, c.autostart);
+    toastErr(e);
+    if (shown()) view.reload();
+  } finally {
+    busy.delete(id);
+    sw.disabled = !d.can_autostart;
+  }
+}
+
 // The state line over a game's cheats: Live, or why the switches are off (and a Start button when that helps).
 function statusBox(d) {
   if (d.live) return h('div', { class: 'cstat' }, h('span', { class: 'pill ok' }, h('span', { class: 'dot on' }), t('cheats.live')), h('p', { class: 'muted', text: t('cheats.live.note') }));
   const start = d.reason === 'not_running' && d.installed
     ? h('button', { class: 'btn outline sm', type: 'button', onclick: (e) => launch(d, e.currentTarget) }, icon('play'), t('cheats.start')) : null;
   return h('div', { class: 'cstat' }, h('span', { class: 'pill' }, icon(d.reason === 'other_version' ? 'alert' : 'lock'), d.reason === 'other_version' ? t('cheats.other_version') : t('cheats.read_only')),
-    h('p', { class: 'muted', text: reasonText(d) }), start);
+    h('p', { class: 'muted', text: reasonText(d) + (d.can_autostart ? ' ' + t('cheats.autostart.note') : '') }), start);
 }
 
 async function launch(d, b) {

@@ -242,6 +242,8 @@ void get_game(Request &req, Response &res) {
       data, "match", remote_cheats::has_version(found->second, token));
   cJSON_AddBoolToObject(data, "running", running);
   cJSON_AddBoolToObject(data, "live", live);
+  cJSON_AddBoolToObject(data, "can_autostart",
+                        is_installed && !token.empty() && shown == token);
   add_nullable_string(
       data, "session",
       live ? onion_cjson::string_item(root.get(), "sessionId", "") : "");
@@ -282,6 +284,33 @@ void toggle(Request &req, Response &res) {
   cJSON_AddStringToObject(data, "key", key.c_str());
   cJSON_AddBoolToObject(data, "enabled", cJSON_IsTrue(enabled));
   cJSON_AddStringToObject(data, "status", status.c_str());
+  ok(res, data);
+}
+
+void set_autostart(Request &req, Response &res) {
+  std::string title_id;
+  if (!read_title_id(req, res, &title_id))
+    return;
+  Json body = json_body(req, res);
+  if (!body)
+    return;
+  const std::string key = onion_cjson::string_item(body.get(), "key", "");
+  const cJSON *enabled = onion_cjson::item(body.get(), "enabled");
+  if (!remote_cheats::valid_key(key) || !cJSON_IsBool(enabled)) {
+    fail(res, 400, "invalid_value",
+         "Send the cheat's key and enabled true or false.");
+    return;
+  }
+  std::string status;
+  if (aniketos::cheats::CheatService::instance().setAutostart(
+          key, cJSON_IsTrue(enabled), status) < 0) {
+    fail(res, 422, "failed", status.c_str());
+    return;
+  }
+  changed("cheats");
+  cJSON *data = cJSON_CreateObject();
+  cJSON_AddStringToObject(data, "key", key.c_str());
+  cJSON_AddBoolToObject(data, "enabled", cJSON_IsTrue(enabled));
   ok(res, data);
 }
 
@@ -355,6 +384,8 @@ void register_cheats() {
   route(Method::Get, "/api/v1/cheats/{title_id}", Authed, get_game);
   route(Method::Post, "/api/v1/cheats/{title_id}/toggle", Authed | Mutating,
         toggle);
+  route(Method::Post, "/api/v1/cheats/{title_id}/autostart", Authed | Mutating,
+        set_autostart);
   route(Method::Get, "/api/v1/cheats/sync", Authed, get_sync);
   route(Method::Post, "/api/v1/cheats/sync", Authed | Mutating, start);
   route(Method::Delete, "/api/v1/cheats/sync/tasks/{id}", Authed | Mutating,

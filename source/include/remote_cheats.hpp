@@ -129,6 +129,7 @@ inline cJSON *groups(const std::string &service_json, int *count) {
       cJSON_AddStringToObject(cheat_out, "description",
                               onion_cjson::string_item(cheat, "description", ""));
       cJSON_AddBoolToObject(cheat_out, "enabled", onion_cjson::bool_item(cheat, "enabled"));
+      cJSON_AddBoolToObject(cheat_out, "autostart", onion_cjson::bool_item(cheat, "autostart"));
       cJSON_AddItemToArray(cheats, cheat_out);
       ++*count;
     }

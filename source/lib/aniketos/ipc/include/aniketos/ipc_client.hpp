@@ -93,6 +93,8 @@ public:
   bool ToggleGameCheat(const std::string &session_id,
                        const std::string &cheat_key, bool enabled,
                        std::string &cheat_status);
+  bool SetCheatAutostart(const std::string &cheat_key, bool enabled,
+                         std::string &cheat_status);
   bool DownloadCheats(const char *catalog, const char *mirror,
                       std::string &out);
   bool CheatSyncStatus(std::string &out);

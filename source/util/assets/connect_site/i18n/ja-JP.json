@@ -147,6 +147,9 @@
  "catalog.update.title": "{name}をアップデートしますか？",
  "catalog.updated": "アップデートしました",
  "catalog.wait": "現在のカタログ処理が終わるまでお待ちください。",
+ "cheats.autostart.note": "自動起動は今すぐ設定でき、次にゲームを起動したときに使われます。",
+ "cheats.col.autostart": "自動",
+ "cheats.col.enabled": "有効",
  "cheats.collection.count": {
   "other": "チート集に{count}件"
  },

@@ -148,6 +148,9 @@
  "catalog.update.title": "{name} aktualisieren?",
  "catalog.updated": "Aktualisiert",
  "catalog.wait": "Warte auf den laufenden Katalogvorgang.",
+ "cheats.autostart.note": "Autostart lässt sich jetzt einstellen und gilt ab dem nächsten Spielstart.",
+ "cheats.col.autostart": "Autostart",
+ "cheats.col.enabled": "Aktiv",
  "cheats.collection.count": {
   "one": "{count} in der Sammlung",
   "other": "{count} in der Sammlung"

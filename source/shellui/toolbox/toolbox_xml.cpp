@@ -241,8 +241,7 @@ std::string join_authors(cJSON* root) {
 }
 
 template <typename G>
-void append_cheat_array(G& page, cJSON* cheats,
-                        const std::string& game_name, bool can_toggle,
+void append_cheat_array(G& page, cJSON* cheats, bool can_toggle,
                         const std::string& session_id) {
   if (!cJSON_IsArray(cheats))
     return;
@@ -263,21 +262,26 @@ void append_cheat_array(G& page, cJSON* cheats,
       page.toggle(id_attr, name, enabled, std::nullopt, description);
     } else {
       page.button("id_cheat_view_" + key, name,
-                  toolbox_i18n::format("cheats.enable_fmt", game_name.c_str(),
-                                       name.c_str()),
-                  description);
+                  toolbox_i18n::tr("cheats.enabled.locked"), description);
     }
+    const bool autostart = onion_cjson::bool_item(entry, "autostart");
+    const std::string auto_id = "id_cheat_auto_" + key;
+    g_ui.set_cheat_toggle(auto_id, autostart);
+    page.toggle(auto_id,
+                std::string("　　") +
+                    toolbox_i18n::tr("cheats.autostart"),
+                autostart, std::nullopt,
+                toolbox_i18n::format("cheats.autostart.desc_fmt", name.c_str()));
   }
 }
 
 template <typename G>
-void append_cheat_entries(G& page, cJSON* root,
-                          const std::string& game_name, bool can_toggle,
+void append_cheat_entries(G& page, cJSON* root, bool can_toggle,
                           const std::string& session_id) {
   cJSON* groups = onion_cjson::item(root, "groups");
   if (!cJSON_IsArray(groups) || cJSON_GetArraySize(groups) == 0) {
-    append_cheat_array(page, onion_cjson::item(root, "cheats"), game_name,
-                       can_toggle, session_id);
+    append_cheat_array(page, onion_cjson::item(root, "cheats"), can_toggle,
+                       session_id);
     return;
   }
 
@@ -300,8 +304,8 @@ void append_cheat_entries(G& page, cJSON* root,
                  ps5ui::Style::Center);
     page.label("id_cheat_group_" + std::to_string(index), heading,
                ps5ui::Style::Center);
-    append_cheat_array(page, onion_cjson::item(group, "cheats"), game_name,
-                       can_toggle, session_id);
+    append_cheat_array(page, onion_cjson::item(group, "cheats"), can_toggle,
+                       session_id);
   }
 }
 
@@ -754,7 +758,7 @@ void generate_cheats_xml(std::string& new_xml, std::string& not_open_tid,
              ps5ui::Style::Center);
 
   append_cheat_entries(
-      page, res_json.get(), game_name,
+      page, res_json.get(),
       onion_cjson::bool_item(res_json.get(), "canToggle"),
       onion_cjson::string_item(res_json.get(), "sessionId", ""));
   new_xml = page.build();

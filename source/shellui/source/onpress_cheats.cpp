@@ -10,6 +10,7 @@ namespace {
 
 constexpr std::string_view kCheatPrefix = "id_cheat_";
 constexpr std::string_view kCheatViewPrefix = "id_cheat_view_";
+constexpr std::string_view kCheatAutoPrefix = "id_cheat_auto_";
 
 OnPressResult handle_cheat_toggle(OnPressContext &ctx) {
   if (!ctx.id.starts_with(kCheatPrefix))
@@ -54,7 +55,25 @@ OnPressResult handle_cheat_view(OnPressContext &ctx) {
   return OnPressResult::Consumed;
 }
 
+OnPressResult handle_cheat_autostart(OnPressContext &ctx) {
+  if (!ctx.id.starts_with(kCheatAutoPrefix))
+    return OnPressResult::NotMine;
+  ctx.dirty = false;
+  const bool enabled = value_as_int(ctx);
+  std::string reply;
+  if (IPC_Client::getInstance(true).SetCheatAutostart(
+          ctx.id.substr(kCheatAutoPrefix.size()), enabled, reply)) {
+    g_ui.set_cheat_toggle(ctx.id, enabled);
+    notify("notify.cheats.autostart_set", reply.c_str(),
+           aniketos_notify_tr(enabled ? "notify.common.on" : "notify.common.off"));
+  } else {
+    notify("notify.cheats.autostart_not_saved");
+  }
+  return OnPressResult::Consumed;
+}
+
 const OnPressPrefixEntry kPrefix[] = {
+    {"id_cheat_auto_", handle_cheat_autostart},
     {"id_cheat_view_", handle_cheat_view},
     {"id_cheat_", handle_cheat_toggle},
 };

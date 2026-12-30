@@ -489,6 +489,8 @@ html[data-booted] #boot .word{visibility:hidden}
 .cheats .tsum .btn.icon{flex-shrink:0}
 .cstat{display:flex;flex-direction:column;align-items:flex-start;gap:.625rem;margin:1rem .25rem 0}
 .cstat .muted{max-width:40rem;font-size:.9375rem;line-height:1.45;text-wrap:pretty;overflow-wrap:anywhere}
+.csw{display:grid;grid-template-columns:repeat(2,4.25rem);justify-items:center;align-items:center;text-align:center}
+.row .end.csw{display:grid;gap:0;font-size:.8125rem;overflow-wrap:anywhere}
 .cheats .chips{margin-top:1rem}
 .cheats .chips[hidden]{display:none}
 .cbox>.hdr:first-child{margin-top:1.5rem}
