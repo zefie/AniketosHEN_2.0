@@ -16,6 +16,7 @@ along with this program; see the file COPYING. If not, see
 
 #include <aniketos/distribution.h>
 #include "bt_audio/service.hpp"
+#include "cheats/cheat_autostart.hpp"
 #include "cheats/cheat_service.hpp"
 #include "connect/presence.hpp"
 #include "connect_server.hpp"
@@ -120,6 +121,7 @@ int main() {
   aniketos::update::start_boot_check();
 
   aniketos::cheats::CheatService::instance().ensureDir();
+  aniketos::cheats::start_cheat_autostart();
 
   for (;;)
     pause();

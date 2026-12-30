@@ -42,6 +42,7 @@ void parse_cheats(const cJSON *array, Group &group) {
     cheat.key = onion_cjson::string_item(entry, "key", "");
     cheat.name = onion_cjson::string_item(entry, "name", "");
     cheat.enabled = onion_cjson::bool_item(entry, "enabled");
+    cheat.autostart = onion_cjson::bool_item(entry, "autostart");
     if (!cheat.key.empty())
       group.cheats.push_back(std::move(cheat));
   }
@@ -138,8 +139,13 @@ void *toggle_job(void *) {
   result.group = request.group;
   result.index = request.index;
   result.enabled = request.enabled;
-  result.ok = IPC_Client::getInstance(true).ToggleGameCheat(
-      request.session_id, request.key, request.enabled, result.reply);
+  result.autostart = request.autostart;
+  IPC_Client &client = IPC_Client::getInstance(true);
+  result.ok = request.autostart
+                  ? client.SetCheatAutostart(request.key, request.enabled,
+                                             result.reply)
+                  : client.ToggleGameCheat(request.session_id, request.key,
+                                           request.enabled, result.reply);
   publish(std::move(result));
   return nullptr;
 }

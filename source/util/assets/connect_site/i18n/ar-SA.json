@@ -152,6 +152,9 @@
  "catalog.update.title": "تحديث {name}؟",
  "catalog.updated": "تم التحديث",
  "catalog.wait": "انتظر انتهاء مهمة الكتالوج الحالية.",
+ "cheats.autostart.note": "يمكن ضبط التشغيل التلقائي الآن، ويُستخدم عند بدء اللعبة في المرة القادمة.",
+ "cheats.col.autostart": "تلقائي",
+ "cheats.col.enabled": "مفعّل",
  "cheats.collection.count": {
   "zero": "{count} في المجموعة",
   "one": "{count} في المجموعة",

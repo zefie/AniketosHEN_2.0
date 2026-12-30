@@ -400,6 +400,18 @@ bool IPC_Client::ToggleGameCheat(const std::string &session_id,
                         onion_cjson::print_owned(request));
 }
 
+bool IPC_Client::SetCheatAutostart(const std::string &cheat_key, bool enabled,
+                                   std::string &cheat_status) {
+  if (!require_util("SetCheatAutostart")) {
+    return false;
+  }
+  cJSON *request = cJSON_CreateObject();
+  cJSON_AddStringToObject(request, "cheat_key", cheat_key.c_str());
+  cJSON_AddBoolToObject(request, "enabled", enabled);
+  return IPCSendCommand(BREW_UTIL_SET_CHEAT_AUTOSTART, cheat_status,
+                        onion_cjson::print_owned(request));
+}
+
 bool IPC_Client::DownloadCheats(const char *catalog, const char *mirror,
                                 std::string &out) {
   if (!require_util("DownloadCheats")) {

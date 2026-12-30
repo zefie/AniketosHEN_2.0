@@ -147,6 +147,9 @@
  "catalog.update.title": "{name}을(를) 업데이트할까요?",
  "catalog.updated": "업데이트됨",
  "catalog.wait": "현재 카탈로그 작업이 끝날 때까지 기다리세요.",
+ "cheats.autostart.note": "자동 시작은 지금 설정할 수 있으며 다음에 게임을 시작할 때 적용됩니다.",
+ "cheats.col.autostart": "자동 시작",
+ "cheats.col.enabled": "사용",
  "cheats.collection.count": {
   "other": "모음에 {count}개"
  },

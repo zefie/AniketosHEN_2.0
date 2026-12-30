@@ -10,6 +10,7 @@ struct Cheat {
   std::string key;
   std::string name;
   bool enabled = false;
+  bool autostart = false;
 };
 
 struct Group {
@@ -30,6 +31,7 @@ struct ToggleRequest {
   bool enabled = false;
   std::size_t group = 0;
   std::size_t index = 0;
+  bool autostart = false; // the autostart switch, not the cheat itself
 };
 
 enum class JobKind { Fetch, Toggle };
@@ -43,6 +45,7 @@ struct JobResult {
   std::size_t group = 0;
   std::size_t index = 0;
   bool enabled = false;
+  bool autostart = false;
 };
 
 bool StartFetch();

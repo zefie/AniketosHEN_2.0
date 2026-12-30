@@ -348,6 +348,60 @@ int CheatApplier::toggle(const game_context_t &game, aniketos_cheat_file_t &file
   return 0;
 }
 
+bool CheatApplier::dependsOnMaster(const aniketos_cheat_file_t &file,
+                                   int index) {
+  return is_master_dependent(file, index);
+}
+
+bool CheatApplier::readyToEnable(const game_context_t &game,
+                                 const aniketos_cheat_file_t &file,
+                                 int index) const {
+  if (file.cheats == nullptr || index < 0 ||
+      static_cast<size_t>(index) >= file.cheat_count) {
+    return false;
+  }
+  const aniketos_cheat_entry_t &entry = file.cheats[index];
+  if (entry.patch_count != 0 && entry.patches == nullptr) {
+    return false;
+  }
+  auto backend = MemoryBackendFactory::create(util_system_fw_major());
+  if (!backend) {
+    return false;
+  }
+  const char *name =
+      entry.module_name[0] != '\0' ? entry.module_name : game.process_name;
+  pid_t pid = game.pid;
+  util_module_info_t module{};
+  if (util_find_module(pid, name, &module) < 0 &&
+      util_find_module_in_app(game.appid, name, &pid, &module) < 0) {
+    return false;
+  }
+  if (is_master_dependent(file, index)) {
+    return true;
+  }
+  util_module_info_t ps2_module{};
+  const bool is_ps2 =
+      util_find_module(pid, "libScePs2EmuMenuDialog.sprx", &ps2_module) == 0;
+  std::vector<uint8_t> bytes;
+  for (size_t i = 0; i < entry.patch_count; ++i) {
+    const aniketos_patch_t &patch = entry.patches[i];
+    bytes.assign(std::max(patch.on_len, patch.off_len), 0);
+    if (bytes.empty()) {
+      continue;
+    }
+    if (backend->read(pid,
+                      resolve_address(patch, is_ps2, module.sections[0].vaddr),
+                      bytes.data(), bytes.size()) < 0) {
+      return false;
+    }
+    if (std::memcmp(bytes.data(), patch.off, patch.off_len) != 0 &&
+        std::memcmp(bytes.data(), patch.on, patch.on_len) != 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
 void CheatApplier::clearOwnership() { active_ranges_.clear(); }
 
 }

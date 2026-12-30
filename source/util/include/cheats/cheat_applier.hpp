@@ -15,6 +15,12 @@ public:
   int toggle(const game_context_t &game, aniketos_cheat_file_t &file, int index,
              std::string &status, const std::string &source_key = {});
 
+  // True once every patch of the cheat finds the bytes it replaces (or its own).
+  bool readyToEnable(const game_context_t &game,
+                     const aniketos_cheat_file_t &file, int index) const;
+
+  static bool dependsOnMaster(const aniketos_cheat_file_t &file, int index);
+
   void clearOwnership();
 
 private:

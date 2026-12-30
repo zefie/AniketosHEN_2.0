@@ -147,6 +147,9 @@
  "catalog.update.title": "更新 {name}？",
  "catalog.updated": "已更新",
  "catalog.wait": "请等待当前目录任务完成。",
+ "cheats.autostart.note": "现在就可以设置自动启动，下次启动游戏时生效。",
+ "cheats.col.autostart": "自动启动",
+ "cheats.col.enabled": "启用",
  "cheats.collection.count": {
   "other": "合集中有 {count} 个"
  },

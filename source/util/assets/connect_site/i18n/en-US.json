@@ -148,6 +148,9 @@
  "catalog.update.title": "Update {name}?",
  "catalog.updated": "Updated",
  "catalog.wait": "Wait for the current catalog job.",
+ "cheats.autostart.note": "Autostart can be set now and is used the next time the game starts.",
+ "cheats.col.autostart": "Autostart",
+ "cheats.col.enabled": "Enabled",
  "cheats.collection.count": {
   "one": "{count} in the collection",
   "other": "{count} in the collection"

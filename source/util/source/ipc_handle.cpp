@@ -445,6 +445,17 @@ void handleIPC(clientArgs *client, std::string &input_json,
     break;
   }
 
+  case BREW_UTIL_SET_CHEAT_AUTOSTART: {
+    std::string status;
+    const int result = aniketos::cheats::CheatService::instance().setAutostart(
+        onion_cjson::string_item(my_json.get(), "cheat_key", ""),
+        onion_cjson::bool_item(my_json.get(), "enabled"), status);
+    if (result == 0)
+      web::sse_broadcast("changed", "{\"domain\":\"cheats\"}");
+    reply(sender_socket, result != 0, status);
+    break;
+  }
+
   case BREW_UTIL_LAUNCH_ELFLDR:
     reply(sender_socket, true);
     break;

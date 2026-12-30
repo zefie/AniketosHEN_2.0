@@ -1,6 +1,7 @@
 #include <aniketos/notify.h>
 #include <aniketos/proc_query.h>
 
+#include <algorithm>
 #include <cctype>
 #include <cstdarg>
 #include <cstdio>
@@ -10,6 +11,7 @@
 #include <set>
 #include <string>
 
+#include "cheats/cheat_autostart.hpp"
 #include "cheats/cheat_service.hpp"
 #include "onion_cjson.hpp"
 #include "util_platform.h"
@@ -291,6 +293,10 @@ int CheatService::writeListJson(
                                    loaded->file.cheats[local].name) ||
           !cJSON_AddBoolToObject(cheat, "enabled",
                                  loaded->file.cheats[local].enabled) ||
+          !cJSON_AddBoolToObject(
+              cheat, "autostart",
+              CheatAutostart::instance().has(
+                  CheatAutostart::id(loaded->path, loaded->file, local))) ||
           !cJSON_AddStringToObject(cheat, "description",
                                    loaded->file.cheats[local].description)) {
         cJSON_Delete(cheat);
@@ -391,6 +397,9 @@ int CheatService::toggle(const std::string &session_id,
       status = statusText("notify.cheats.invalid_mapping");
       return -1;
     }
+    std::erase(runtime_->autostart,
+               std::pair<LoadedCheatFile *, size_t>(loaded.get(),
+                                                    key.local_index));
     auto &entry = loaded->file.cheats[key.local_index];
     if (entry.enabled == enabled) {
       status =
@@ -403,6 +412,97 @@ int CheatService::toggle(const std::string &session_id,
   }
   status = statusText("notify.cheats.invalid_mapping");
   return -1;
+}
+
+int CheatService::setAutostart(const std::string &serialized_key, bool on,
+                               std::string &status) {
+  std::lock_guard<std::mutex> lock(mu_);
+  status = statusText("notify.cheats.invalid_mapping");
+  CheatKey key;
+  if (!parseKey(serialized_key, key)) {
+    return -1;
+  }
+  const std::string name =
+      key.source_path.substr(key.source_path.rfind('/') + 1);
+  LoadedCheatFile loaded;
+  if (key.source_path != std::string(ANIKETOS_CHEATS_DIR) + "/" + name ||
+      aniketos_cheat_parse_filename(name.c_str(), &loaded.filename) < 0 ||
+      key.source_id != loaded.filename.source_id ||
+      CheatRepository::loadFile(key.source_path, loaded.file) < 0 ||
+      key.local_index >= loaded.file.cheat_count) {
+    return -1;
+  }
+  if (!CheatAutostart::instance().set(
+          CheatAutostart::id(key.source_path, loaded.file, key.local_index),
+          on)) {
+    status = statusText("notify.cheats.autostart_not_saved");
+    return -1;
+  }
+  status = loaded.file.cheats[key.local_index].name;
+  return 0;
+}
+
+bool CheatService::beginAutostart(const CheatRequest &request) {
+  std::lock_guard<std::mutex> lock(mu_);
+  if (!request.process || !request.process->valid()) {
+    return false;
+  }
+  const std::vector<CheatSourceDescriptor> sources =
+      CheatRepository::resolveRuntime(request.game, *request.process);
+  if (std::none_of(sources.begin(), sources.end(),
+                   [](const CheatSourceDescriptor &source) {
+                     return CheatAutostart::instance().hasFile(source.path);
+                   }) ||
+      ensureRuntimeLocked(request) < 0) {
+    return false;
+  }
+  runtime_->autostart.clear();
+  for (const auto &loaded : runtime_->files) {
+    for (size_t i = 0; i < loaded->file.cheat_count; ++i) {
+      if (!loaded->file.cheats[i].enabled &&
+          CheatAutostart::instance().has(
+              CheatAutostart::id(loaded->path, loaded->file, i))) {
+        runtime_->autostart.emplace_back(loaded.get(), i);
+      }
+    }
+  }
+  return !runtime_->autostart.empty();
+}
+
+size_t CheatService::stepAutostart(const ProcessIdentity &process, bool last,
+                                   std::vector<std::string> &on,
+                                   std::vector<std::string> &failed) {
+  std::lock_guard<std::mutex> lock(mu_);
+  if (!runtime_ || runtime_->process.pid != process.pid ||
+      runtime_->process.session_generation != process.session_generation) {
+    return 0;
+  }
+  auto pending = std::move(runtime_->autostart);
+  auto &waiting = runtime_->autostart;
+  waiting.clear();
+  for (const auto &item : pending) {
+    LoadedCheatFile &loaded = *item.first;
+    const int index = static_cast<int>(item.second);
+    aniketos_cheat_entry_t &entry = loaded.file.cheats[item.second];
+    if (entry.enabled) {
+      continue;
+    }
+    const bool behind =
+        CheatApplier::dependsOnMaster(loaded.file, index) &&
+        std::any_of(waiting.begin(), waiting.end(), [&](const auto &other) {
+          return other.first == item.first;
+        });
+    if (!last && (behind || !runtime_->applier.readyToEnable(
+                                runtime_->context, loaded.file, index))) {
+      waiting.push_back(item);
+      continue;
+    }
+    std::string status;
+    const bool ok = runtime_->applier.toggle(runtime_->context, loaded.file,
+                                             index, status, loaded.path) == 0;
+    (ok ? on : failed).push_back(entry.name);
+  }
+  return waiting.size();
 }
 
 }

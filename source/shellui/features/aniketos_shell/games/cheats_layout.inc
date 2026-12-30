@@ -22,13 +22,17 @@ struct Row {
   bool is_switch = false;
   bool on = false;
   bool busy = false;
+  bool autostart = false;
+  bool autostart_busy = false;
 };
 
 struct View {
   std::string page;
   std::string title, icon, line2, file_line, section, count, hints, empty;
   std::vector<Row> rows;
+  std::string columns[2];
   int selected = 0;
+  int column = 0;
   int presses = 0;
   bool hidden = false;
 };
@@ -39,11 +43,13 @@ constexpr float kIcon = 72, kIconRadius = 12, kTextX = kPad + kIcon + 18;
 constexpr float kTitleBase = 64, kTitleSize = 28, kLine2Base = 96, kLine2Size = 19;
 constexpr float kFileBase = 140, kFileSize = 18, kTopRule = 160;
 constexpr float kSectionBase = 192, kSectionSize = 19;
-constexpr float kListTop = 208, kRowH = 62;
-constexpr int kVisible = 9, kSlots = kVisible + 1;
+constexpr float kListTop = 246, kRowH = 62;
+constexpr int kVisible = 8, kSlots = kVisible + 1;
 constexpr float kListH = kVisible * kRowH;
 constexpr float kRowInset = 14, kNameX = 34, kNameSize = 24, kNameBase = 39;
-constexpr float kSwW = 60, kSwH = 32, kKnob = 26, kSwX = kCardW - kPad - 6 - kSwW;
+constexpr float kSwW = 60, kSwH = 32, kKnob = 26, kAutoX = kCardW - kPad - 6 - kSwW;
+constexpr float kColumnW = 104, kSwX = kAutoX - kColumnW, kColumnSize = 17;
+constexpr float kColumnsBase = 236, kColumnsH = 34;
 constexpr float kArrow = 28, kArrowX = kCardW - kPad - kArrow;
 constexpr float kBarX = kCardW - 10, kBarW = 3;
 constexpr float kFootRule = kListTop + kListH + 16, kHintBase = 818, kHintSize = 21;
@@ -74,6 +80,11 @@ public:
                        {kSectionSize, kBold, kHeaderInk}, "");
     count_ = b.Label(card_, TextBox(kPad + kContentW * 0.62f, kSectionBase, kContentW * 0.38f, kSectionSize),
                      {kSectionSize, kNormal, kSecondary, kRight}, "");
+    for (int i = 0; i < 2; ++i)
+      columns_[i] = b.Label(card_,
+                            TextBox((i ? kAutoX : kSwX) + (kSwW - kColumnW) / 2,
+                                    kColumnsBase, kColumnW, kColumnSize),
+                            {kColumnSize, kNormal, kSecondary, kCentre}, "");
     list_ = b.Panel(card_, {0, kListTop, kCardW, kListH}, true);
     fill_ = b.SkinBox(list_, {kRowInset, 3, kCardW - 2 * kRowInset, kRowH - 6}, Skin::Rounded, 12);
     for (int i = 0; i < kSlots; ++i) {
@@ -81,8 +92,10 @@ public:
       s.name = b.Label(list_, TextBox(kNameX, kNameBase, 10, kNameSize), {kNameSize, kLight, kWhite}, "");
       s.value = b.Label(list_, TextBox(0, kNameBase, 10, kLine2Size + 1),
                         {kLine2Size + 1, kNormal, kSecondary, kRight}, "");
-      s.track = b.SkinBox(list_, {kSwX, 0, kSwW, kSwH}, Skin::Pill, kSwH / 2);
-      s.knob = b.SkinBox(list_, {kSwX, 0, kKnob, kKnob}, Skin::Disc, 0);
+      for (int c = 0; c < 2; ++c) {
+        s.track[c] = b.SkinBox(list_, {SwitchX(c), 0, kSwW, kSwH}, Skin::Pill, kSwH / 2);
+        s.knob[c] = b.SkinBox(list_, {SwitchX(c), 0, kKnob, kKnob}, Skin::Disc, 0);
+      }
       s.arrow = b.Image(list_, {kArrowX, 0, kArrow, kArrow}, Icon("iconid_arrow_right"));
     }
     bar_ = b.SkinBox(card_, {kBarX, kListTop + 4, kBarW, kListH - 8}, Skin::Pill, kBarW / 2);
@@ -141,6 +154,12 @@ public:
     b.Text(empty_, empty ? v.empty : std::string());
     b.Show(list_, !empty);
 
+    const bool switches = !empty && v.rows[selected].is_switch;
+    for (int c = 0; c < 2; ++c) {
+      b.Show(columns_[c], switches);
+      b.Text(columns_[c], switches ? v.columns[c] : std::string());
+    }
+
     const int span = std::max(0, count - kVisible);
     if (v.page != page_) {
       page_ = v.page;
@@ -169,6 +188,12 @@ public:
     b.Geometry(fill_, {kRowInset, (sel_ - scroll_) * kRowH + 3, row_w, kRowH - 6});
     if (empty)
       b.Focus({}, v.presses);
+    else if (switches)
+      b.Focus({selected % kSlots,
+               {kCardX + SwitchX(v.column) - 12,
+                kCardY + kListTop + (sel_ - scroll_) * kRowH + 8, kSwW + 24, kRowH - 16},
+               12},
+              v.presses);
     else
       b.Focus({selected % kSlots,
                {kCardX + kRowInset, kCardY + kListTop + (sel_ - scroll_) * kRowH + 3, row_w, kRowH - 6},
@@ -183,7 +208,8 @@ public:
       const Row &row = v.rows[index];
       used[i] = true;
       if (s.index != index)
-        s.knob_t = row.on ? 1.0f : 0.0f;
+        for (int c = 0; c < 2; ++c)
+          s.knob_t[c] = (c ? row.autostart : row.on) ? 1.0f : 0.0f;
       s.index = index;
       const float y = (index - scroll_) * kRowH;
       const float name_w = (row.is_switch ? kSwX - 18 : kArrowX - 110) - kNameX;
@@ -201,24 +227,30 @@ public:
 
       b.Show(s.value, !row.is_switch);
       b.Show(s.arrow, !row.is_switch);
-      b.Show(s.track, row.is_switch);
-      b.Show(s.knob, row.is_switch);
+      for (int c = 0; c < 2; ++c) {
+        b.Show(s.track[c], row.is_switch);
+        b.Show(s.knob[c], row.is_switch);
+      }
       if (!row.is_switch) {
         b.Geometry(s.value, TextBox(kArrowX - 110, y + kNameBase - 2, 104, kLine2Size + 1));
         b.Text(s.value, row.value);
         b.Geometry(s.arrow, {kArrowX, y + (kRowH - kArrow) / 2, kArrow, kArrow});
         continue;
       }
-      s.knob_t = Approach(s.knob_t, row.on ? 1.0f : 0.0f, dt, 0.045f);
-      moving = moving || s.knob_t != (row.on ? 1.0f : 0.0f);
-      const float t = s.knob_t, ty = y + (kRowH - kSwH) / 2;
-      b.Geometry(s.track, {kSwX, ty, kSwW, kSwH});
-      b.Tint(s.track, kOnTrack, 0.16f + 0.76f * t);
-      const float inset = (kSwH - kKnob) / 2;
-      b.Geometry(s.knob, {kSwX + inset + t * (kSwW - 2 * inset - kKnob), ty + inset, kKnob, kKnob});
-      b.Tint(s.knob, {kOffKnob.r + (kDarkInk.r - kOffKnob.r) * t, kOffKnob.g + (kDarkInk.g - kOffKnob.g) * t,
-                      kOffKnob.b + (kDarkInk.b - kOffKnob.b) * t},
-             row.busy ? 0.45f : 1.0f);
+      const float ty = y + (kRowH - kSwH) / 2, inset = (kSwH - kKnob) / 2;
+      for (int c = 0; c < 2; ++c) {
+        const float goal = (c ? row.autostart : row.on) ? 1.0f : 0.0f;
+        const float x = SwitchX(c);
+        float &t = s.knob_t[c];
+        t = Approach(t, goal, dt, 0.045f);
+        moving = moving || t != goal;
+        b.Geometry(s.track[c], {x, ty, kSwW, kSwH});
+        b.Tint(s.track[c], kOnTrack, 0.16f + 0.76f * t);
+        b.Geometry(s.knob[c], {x + inset + t * (kSwW - 2 * inset - kKnob), ty + inset, kKnob, kKnob});
+        b.Tint(s.knob[c], {kOffKnob.r + (kDarkInk.r - kOffKnob.r) * t, kOffKnob.g + (kDarkInk.g - kOffKnob.g) * t,
+                           kOffKnob.b + (kDarkInk.b - kOffKnob.b) * t},
+               (c ? row.autostart_busy : row.busy) ? 0.45f : 1.0f);
+      }
     }
     for (int i = 0; i < kSlots; ++i)
       if (!used[i]) {
@@ -226,8 +258,10 @@ public:
         s.index = -1;
         b.Show(s.name, false);
         b.Show(s.value, false);
-        b.Show(s.track, false);
-        b.Show(s.knob, false);
+        for (int c = 0; c < 2; ++c) {
+          b.Show(s.track[c], false);
+          b.Show(s.knob[c], false);
+        }
         b.Show(s.arrow, false);
       }
 
@@ -243,12 +277,15 @@ public:
   }
 
 private:
+  static constexpr float SwitchX(int column) { return column ? kAutoX : kSwX; }
+
   struct Slot {
-    Kit::Widget name = Kit::kNone, value = Kit::kNone, track = Kit::kNone,
-                knob = Kit::kNone, arrow = Kit::kNone;
+    Kit::Widget name = Kit::kNone, value = Kit::kNone, arrow = Kit::kNone;
+    Kit::Widget track[2] = {Kit::kNone, Kit::kNone};
+    Kit::Widget knob[2] = {Kit::kNone, Kit::kNone};
     int index = -1;
     int trim = Kit::kEllipsis;
-    float knob_t = 0;
+    float knob_t[2] = {};
   };
   Kit::Widget veil_ = Kit::kNone, shadow_ = Kit::kNone, card_ = Kit::kNone,
               face_ = Kit::kNone, icon_tile_ = Kit::kNone, icon_ = Kit::kNone,
@@ -257,6 +294,7 @@ private:
               list_ = Kit::kNone, fill_ = Kit::kNone,
               bar_ = Kit::kNone, thumb_ = Kit::kNone, empty_icon_ = Kit::kNone,
               empty_ = Kit::kNone, foot_rule_ = Kit::kNone, hints_ = Kit::kNone;
+  Kit::Widget columns_[2] = {Kit::kNone, Kit::kNone};
   Slot slots_[kSlots];
   std::string page_ = "\x01";
   int top_ = 0;

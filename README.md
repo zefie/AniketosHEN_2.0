@@ -212,7 +212,7 @@ Opened with a **touchpad click** on the Home screen. It uses the Kabuki style wi
 - **Payload Manager**: Installed Payloads, Autostart, Included Payloads, Browse Catalog and Catalog settings.
 - **Package Installer**: package discovery and install from internal storage, `/data`, `/data/pkg`, USB drives and extended storage; plus the web queue server on port `9090`.
 - **Plugins**: plugin inventory and management.
-- **Cheats**: installed cheat files, online download, sync engine and visual cheats menu.
+- **Cheats**: installed cheat files, per-cheat autostart, online download, sync engine and visual cheats menu.
 - **Trophies**: trophy tools and game trophies page.
 - **Remote Play** pairing details.
 - **Connect from PC and Phone** page.

@@ -4,6 +4,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "cheats/cheat_applier.hpp"
@@ -37,6 +38,16 @@ public:
   int toggle(const std::string &session_id, const std::string &cheat_key,
              bool enabled, std::string &status);
 
+  // Works without the game running; it changes the next start, not this one.
+  int setAutostart(const std::string &cheat_key, bool on, std::string &status);
+
+  bool beginAutostart(const CheatRequest &request);
+  // Switches on what is ready and returns how many cheats still wait. `last`
+  // tries the waiting ones anyway, as a press on their switch would.
+  size_t stepAutostart(const ProcessIdentity &process, bool last,
+                       std::vector<std::string> &on,
+                       std::vector<std::string> &failed);
+
   CheatService(const CheatService &) = delete;
   CheatService &operator=(const CheatService &) = delete;
 
@@ -48,6 +59,7 @@ private:
     game_context_t context{};
     std::vector<std::unique_ptr<LoadedCheatFile>> files;
     CheatApplier applier;
+    std::vector<std::pair<LoadedCheatFile *, size_t>> autostart;
   };
 
   CheatService();

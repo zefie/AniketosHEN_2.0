@@ -147,6 +147,9 @@
  "catalog.update.title": "要更新 {name} 嗎？",
  "catalog.updated": "已更新",
  "catalog.wait": "請等待目前的目錄工作完成。",
+ "cheats.autostart.note": "現在就可以設定自動啟動，下次啟動遊戲時生效。",
+ "cheats.col.autostart": "自動啟動",
+ "cheats.col.enabled": "啟用",
  "cheats.collection.count": {
   "other": "合集中有 {count} 個"
  },
